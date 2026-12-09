@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Заявка с парсингом паспорта — веб и мобилка</title>
+<meta name="claude:search" content="Интерактивный прототип заявки на кредит с распознаванием паспорта в двух версиях: веб и мобильная. Переключатель вверху страницы меняет версию, в каждой есть демо-панель со сценариями распознавания.">
+<style>
+/* VOICE: служебная оболочка, не спорит с прототипами
+   IDEA: переключатель устройств, как в превью дизайн-инструментов
+   PICTURE: сам прототип на весь экран
+   COLOUR and TYPE: тёмная плашка как у демо-панели, системный шрифт
+   LAYOUT: плавающий сегмент-контрол сверху по центру, фреймы на весь экран */
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1E1E22;overflow:hidden;font:14px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:none;background:#1E1E22}
+iframe.on{display:block}
+.sw{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:10;display:flex;gap:2px;padding:3px;border-radius:12px;background:rgba(27,27,31,.88);box-shadow:0 8px 30px rgba(0,0,0,.3);backdrop-filter:blur(8px)}
+.sw button{border:0;background:none;color:#C9C8D0;font:inherit;font-weight:500;padding:0 16px;height:34px;border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.sw button:hover{color:#fff}
+.sw button[aria-pressed=true]{background:#fff;color:#1B1B1F}
+.sw button:focus-visible{outline:2px solid #7FD1A8;outline-offset:2px}
+.sw svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8}
+@media (max-width:520px){.sw{top:auto;bottom:12px}}
+</style>
+</head>
+<body>
+<nav class="sw" aria-label="Версия прототипа">
+ <button data-v="web" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Веб</button>
+ <button data-v="mobile" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>Мобилка</button>
+</nav>
+<iframe id="f-web" title="Веб-версия" data-src="web/index.html"></iframe>
+<iframe id="f-mobile" title="Мобильная версия" data-src="mobile/index.html"></iframe>
+<script>
+{
+ const views=['web','mobile'];
+ function show(v){
+  if(!views.includes(v))v=matchMedia('(max-width:520px)').matches?'mobile':'web';
+  for(const k of views){
+   const f=document.getElementById('f-'+k);const on=k===v;
+   if(on&&!f.src)f.src=f.dataset.src;
+   f.classList.toggle('on',on);
+   document.querySelector(`[data-v="${k}"]`).setAttribute('aria-pressed',on);
+  }
+  if(location.hash!=='#'+v)history.replaceState(null,'','#'+v);
+ }
+ document.querySelector('.sw').addEventListener('click',e=>{const b=e.target.closest('button');if(b)show(b.dataset.v)});
+ addEventListener('hashchange',()=>show(location.hash.slice(1)));
+ show(location.hash.slice(1));
+}
+</script>
+</body>
+</html>

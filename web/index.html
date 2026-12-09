@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Заявка с парсингом паспорта</title>
+<link rel="preload" href="font.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="wbsans-medium.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="top.webp" as="image">
+<link rel="preload" href="pass-main.webp" as="image">
+<link rel="preload" href="pass-reg.webp" as="image">
+<link rel="preload" href="selfie.webp" as="image">
+<link rel="preload" href="selfie-demo.webp" as="image">
+
+<style>
+@font-face{font-family:"WB Sans";src:url("wbsans-medium.woff2") format("woff2");font-weight:500;font-display:block}
+@font-face{font-family:"ALS Hauss";src:url("font.woff2") format("woff2");font-weight:100 900;font-display:swap}
+:root{--page:#5E5E62;--sheet:#F6F5F3;--card:#fff;--field:#F4F3F1;--field-h:#ECEBE8;--ink:#000;--fg:#1A1A1C;--muted:#5C5C63;--soft:#9A9AA0;--line:#E4E3E0;
+--green:#0E6B44;--info:#EEF3FC;--info-i:#6E9BF0;--warn:#C4520F;--warn-bg:#FFE6D6;--orange:#FF7A1A;--err:#D9332B;--err-bg:#FDE3E1;--font:"ALS Hauss",-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;background:#000;font:400 15px/1.35 var(--font);color:var(--fg);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit}
+body{min-height:100vh;display:grid;place-items:center}
+.screen{width:1366px;height:810px;position:relative;transform:translateZ(0);overflow:hidden;background:var(--page)}
+#app{height:100%;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
+.screen .scrim,.screen .toast{position:absolute}
+.top{height:76px;background:#5D5D61 url(top.webp) no-repeat left top;position:relative}
+.top .x{position:absolute;left:8px;top:15px;width:45px;height:45px;border-radius:50%;border:0;background:transparent;cursor:pointer}
+.sheet{background:var(--sheet);border-radius:32px 32px 0 0;margin:0 8px;height:734px;position:relative;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;overscroll-behavior:contain}
+.grid{display:grid;grid-template-columns:285px 684px 285px;column-gap:24px;justify-content:center;min-height:734px}
+.steps{position:sticky;top:0;align-self:start;padding:96px 0 0 20px;margin:0;list-style:none}
+.steps li{display:flex;align-items:center;gap:20px;position:relative;font-size:14px;min-height:26px;margin-bottom:24px;line-height:1.43}
+.steps li:not(:last-child)::after{content:"";position:absolute;left:12.5px;top:26px;bottom:-24px;width:1px;background:var(--line)}
+.steps .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--sheet);box-shadow:inset 0 0 0 1px var(--line);display:grid;place-items:center;font-size:13px;position:relative;z-index:1}
+.steps .on .n{background:#000;color:#fff;box-shadow:none}
+.steps .ok .n{background:#E8E7E4;box-shadow:none}
+.steps .er .n{background:#F97316;color:#fff;box-shadow:none}
+.col{padding:24px 0 0;display:flex;flex-direction:column;gap:16px;min-width:0}
+.head{margin:14px 0 4px}
+.head h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.1px}
+.head p{margin:4px 0 0;font-size:14px;color:var(--muted)}
+.card{background:var(--card);border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:16px}
+.card h2{margin:0;font-size:19px;font-weight:600}
+.card h3{margin:0;font-size:15px;font-weight:600}
+.alert{display:flex;gap:10px;background:#fff;border-radius:16px;padding:14px 20px}
+.alert i,.ii{flex:none;width:18px;height:18px;border-radius:50%;background:var(--orange);color:#fff;font:700 12px/18px var(--font);text-align:center;font-style:normal;margin-top:2px}
+.alert b{display:block;font-weight:600;font-size:16px}
+.alert span{font-size:14px}
+.ill{margin:-20px -20px 0;height:300px;border-radius:24px 24px 0 0;background:#ddd center/cover no-repeat}
+.rules{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:20px;font-size:14px}
+.rules li{display:flex;gap:10px;align-items:center}
+.rules svg{flex:none;width:20px;height:20px}
+.info{display:flex;gap:10px;background:var(--info);border-radius:12px;padding:12px 16px;font-size:14px}
+.info i{flex:none;width:16px;height:16px;border-radius:50%;background:var(--info-i);color:#fff;font:700 11px/16px var(--font);text-align:center;font-style:normal;margin-top:2px}
+.info.w{background:#FFF3EA}.info.w i{background:var(--orange)}
+.slot{border-radius:12px;background:var(--field);overflow:hidden}
+.slot .r{display:flex;align-items:center;gap:12px;padding:6px 12px 6px 6px;min-height:44px;cursor:pointer;border:0;background:none;width:100%;text-align:left}
+.slot .r:hover{background:var(--field-h)}
+.slot .pl{flex:none;width:32px;height:32px;border-radius:8px;background:#fff;display:grid;place-items:center}
+.slot .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.slot .tx b{font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot .tx small{font-size:12px;color:var(--muted)}
+.slot .jpg{flex:none;width:36px;height:36px;position:relative;display:block}
+.slot .jpg svg{position:absolute;inset:0}
+.slot .jpg em{position:absolute;left:0;right:0;top:12.3px;height:14px;display:grid;place-items:center;font:554 9.2px/1 var(--font);font-style:normal;color:#E30101}
+.slot .x{flex:none;width:28px;height:28px;border:0;background:none;cursor:pointer;display:grid;place-items:center;border-radius:8px}
+.slot .x:hover{background:#fff}
+.slot .note{padding:5px 14px;font-size:13px;background:var(--err-bg);color:var(--err)}
+.slot.has .r{cursor:default}.slot.has .r:hover{background:none}
+.lbl{font-size:14px;font-weight:500;margin:0 0 -6px}
+/* form */
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px}
+.fgrid .wide{grid-column:1/-1}
+.fld{display:flex;flex-direction:column;min-width:0;position:relative}
+.fld label{font-size:14px;margin-bottom:6px}
+.inp{background:var(--field);border:1px solid transparent;border-radius:10px;height:36px;padding:0 15px;font:500 15px var(--font);color:var(--fg);width:100%}
+textarea.inp{height:72px;padding:8px 15px;resize:none;line-height:1.35}
+.inp::placeholder{color:var(--soft);font-weight:400}
+.inp:hover{background:var(--field-h)}
+.inp:focus{outline:none;border-color:#9A9AA0;background:#fff}
+.inp:disabled{opacity:.5}
+.cal{position:absolute;right:12px;top:35px;pointer-events:none}
+.fld .note{font-size:13px;padding:5px 15px;border-radius:0 0 10px 10px}
+.fld.miss .inp,.fld.diff .inp{border-radius:10px 10px 0 0}
+.fld.miss .note{background:var(--warn-bg);color:var(--warn)}
+.fld.diff .inp{color:var(--err)}
+.fld.diff .note{background:var(--err-bg);color:var(--err)}
+.fld.bad .inp{border-color:var(--err);background:#FFF5F4;border-radius:10px}
+.fld.bad:has(.em) .note{display:none}
+.fld .em{color:var(--err);font-size:12px;margin-top:4px}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;cursor:pointer;width:max-content}
+.chk input{-webkit-appearance:none;appearance:none;flex:none;width:18px;height:18px;margin:0;border-radius:4px;background:#fff;box-shadow:inset 0 0 0 1.5px #C9C8C4;cursor:pointer;display:grid;place-items:center;transition:background .15s,box-shadow .15s}
+.chk input:hover{box-shadow:inset 0 0 0 1.5px #9A9AA0}
+.chk input:checked{background:var(--green) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4.5 9.3l3 3 6-6.3' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/100% no-repeat;box-shadow:none}
+.chk input:focus-visible{outline:2px solid #9A9AA0;outline-offset:2px}
+.chk.sm{font-size:11px;color:var(--muted);margin-top:8px;gap:8px}
+.chk.sm input{width:16px;height:16px}
+/* bar */
+.bar{position:sticky;bottom:0;background:#fff;border-radius:24px 24px 0 0;padding:16px;display:flex;gap:8px;box-shadow:0 -8px 30px rgba(0,0,0,.06);margin-top:auto;z-index:5}
+.btn{border:0;border-radius:10px;height:44px;padding:0 20px;font-size:16px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:#000;color:#fff;flex:1}
+.btn.primary:hover{background:#222}
+.btn.second{background:var(--field)}
+.btn.second:hover{background:var(--field-h)}
+.btn.back{width:44px;padding:0;background:var(--field)}
+.btn.back:hover{background:var(--field-h)}
+.btn:disabled{opacity:.4;cursor:default}
+.spin{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+/* terms */
+.terms{padding:0;gap:0}
+.terms .row{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:20px 20px 24px}
+.terms .lb{font-size:14px;margin-bottom:6px;display:block}
+.rng{position:relative}
+.rng .val{background:var(--field);border-radius:10px;height:44px;display:flex;align-items:center;padding:0 16px;font-size:17px;font-weight:500}
+.rng input{position:absolute;left:10px;right:10px;width:calc(100% - 20px);bottom:-8px;margin:0;height:16px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer}
+.rng input::-webkit-slider-runnable-track{height:2px;background:linear-gradient(var(--green),var(--green)) 0/var(--p) 100% no-repeat,#D7D6D3}
+.rng input::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--green);margin-top:-6px}
+.rng input::-moz-range-track{height:2px;background:#D7D6D3}.rng input::-moz-range-progress{height:2px;background:var(--green)}
+.rng input::-moz-range-thumb{width:14px;height:14px;border:0;border-radius:50%;background:var(--green)}
+.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--muted);margin:14px 12px 0}
+.rate{font-size:14px;color:var(--muted);margin-top:14px}.rate b{color:#000;font-weight:500}
+.profit{border-top:1px solid var(--line);padding:20px;display:grid;grid-template-columns:1fr 280px;gap:16px}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;background:var(--field);border-radius:8px;padding:2px;width:308px}
+.seg button{border:0;background:none;border-radius:6px;height:24px;font-size:14px;font-weight:500;cursor:pointer}
+.seg button.on{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.big{font-size:28px;font-weight:500;margin-top:30px}
+.bars{display:flex;align-items:flex-end;gap:24px;height:200px;justify-content:flex-end}
+.bars div{width:120px;border-radius:12px;background:linear-gradient(#5E9B78,#E8F1EC);position:relative}
+.bars span{position:absolute;bottom:-26px;left:0;right:0;text-align:center;font-size:14px;color:var(--muted)}
+.ozon .hd{display:flex;justify-content:space-between;align-items:center}
+.lnk{color:var(--green);background:none;border:0;padding:0;cursor:pointer;font:inherit}
+.lnk.b{color:#000;font-size:14px;font-weight:500}
+.tiny{font-size:11px;color:var(--muted)}
+.orgs{display:flex;align-items:center;gap:10px;font-size:12px}
+.orgs .sp{flex:1}
+.legal{font-size:11px;color:var(--muted)}
+.legal a{color:var(--green);text-decoration:none}
+/* recog */
+.wait{height:583px;box-sizing:border-box;align-items:center;justify-content:center;text-align:center;gap:0}
+.wait .coin{width:64px;height:64px;margin-bottom:20px}
+.wait .coin svg{display:block}
+.wait b{font-size:20px;font-weight:600;line-height:26px}
+.wait span{color:var(--muted);font-size:14px;line-height:20px;margin-top:8px}
+/* accordion */
+.acc{background:#fff;border-radius:24px;padding:14px 14px 14px 20px;display:flex;align-items:center;gap:10px;width:100%;text-align:left;min-height:64px}
+.acc .tag{font-size:11px;background:var(--field);border-radius:8px;padding:3px 8px}
+.acc b{flex:1;font-size:19px;font-weight:600}
+.acc svg{transition:transform .2s}
+.acc.open .chv svg{transform:rotate(180deg)}
+.acc .acct{flex:1;display:flex;align-items:center;gap:10px;background:none;border:0;padding:0;cursor:pointer;text-align:left;font:inherit;color:inherit;min-width:0}
+.acc .chv{display:grid;place-items:center}
+.acc .del{flex:none;width:36px;height:36px;border-radius:10px;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:#1A1A1C}
+.acc .del:hover{background:var(--field)}
+.addben{display:inline-flex;align-items:center;gap:6px;margin:4px 0 0 4px;font-size:15px;font-weight:500}
+.addben svg path{stroke:var(--green)}
+.acc .ok{color:var(--green);font-size:13px;font-weight:500}
+/* code */
+.otp{display:flex;gap:4px}
+.otp input{width:36px;height:52px;border-radius:10px;border:1px solid transparent;background:var(--field);text-align:center;font:500 20px var(--font)}
+.otp input:focus{outline:none;border-color:#777;background:#fff}
+.otp.bad input{border-color:var(--err)}
+.resend{align-self:flex-start;background:#EAE9E6;color:var(--soft);border:0;border-radius:10px;padding:8px 16px;font-size:14px}
+.resend.on{color:#000;cursor:pointer}
+.small{font-size:14px;color:#333;margin:0}
+/* done */
+.sheet.fin{display:grid;place-items:center}
+.done{width:360px;background:#fff;border-radius:32px;padding:24px 24px 32px;display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center}
+.done .coin{width:64px;height:64px}
+.done .coin svg{display:block}
+.done .tx{display:flex;flex-direction:column;gap:4px}
+.done h2{margin:0;font:500 20px/28px "WB Sans",var(--font);text-transform:uppercase;letter-spacing:0;color:#000}
+.done p{margin:0;font-size:14.2px;line-height:20px;font-weight:436;color:#585750}
+/* home */
+.home{position:relative;background:#F6F5F3;width:1366px;margin:0 auto}
+.home img{display:block;width:100%}
+.home .hot{position:absolute;left:1.95%;top:77.9%;width:25.9%;height:7.1%;border:0;border-radius:14px;cursor:pointer;background:none;outline:none;-webkit-tap-highlight-color:transparent}
+/* modals */
+.scrim{position:fixed;inset:0;background:rgba(17,17,20,.55);display:grid;place-items:center;padding:16px;z-index:30}
+.modal{background:#fff;border-radius:24px;width:min(546px,100%);padding:24px;display:flex;flex-direction:column;gap:20px;max-height:100%;overflow:auto}
+.mh{display:flex;align-items:center;gap:12px}
+.mh h3{flex:1;margin:0;font-size:20px;font-weight:600}
+.icon{width:36px;height:36px;border-radius:10px;border:0;background:var(--field);display:grid;place-items:center;cursor:pointer;flex:none}
+.icon:hover{background:var(--field-h)}
+.picker{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pf{border:1px solid var(--line);background:#fff;border-radius:14px;padding:8px;display:flex;flex-direction:column;gap:6px;cursor:pointer;text-align:left;font-size:13px}
+.pf:hover{border-color:#999}
+.pf .th{width:100%;aspect-ratio:4/3;border-radius:8px;background:var(--field) center/cover;display:grid;place-items:center;color:var(--muted);font-size:28px}
+.pf small{color:var(--soft)}
+.modal.crop{width:546px;gap:16px}
+.icon.round{border-radius:50%;width:32px;height:32px}
+.icon:disabled{opacity:.4;cursor:default}
+.msub{margin:-8px 0 0;font-size:14px;line-height:20px;color:var(--muted)}
+.view{position:relative;width:100%;height:380px;border-radius:12px;background:#E9E9EE;overflow:hidden;touch-action:none;user-select:none;flex:none;cursor:grab}
+.view.grab{cursor:grabbing}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.pbox{position:absolute;overflow:hidden;pointer-events:none}
+.crect{position:absolute;pointer-events:none;box-shadow:0 0 0 9999px rgba(17,17,20,.5);outline:1px solid rgba(255,255,255,.85)}
+.crect i{position:absolute;width:18px;height:18px;border:0 solid #fff;pointer-events:auto;filter:drop-shadow(0 0 1px rgba(0,0,0,.35));touch-action:none}
+.crect i::after{content:'';position:absolute;inset:-14px}
+.crect .tl{left:0;top:0;border-width:2.5px 0 0 2.5px;border-top-left-radius:3px;cursor:nwse-resize}
+.crect .tr{right:0;top:0;border-width:2.5px 2.5px 0 0;border-top-right-radius:3px;cursor:nesw-resize}
+.crect .bl{left:0;bottom:0;border-width:0 0 2.5px 2.5px;border-bottom-left-radius:3px;cursor:nesw-resize}
+.crect .br{right:0;bottom:0;border-width:0 2.5px 2.5px 0;border-bottom-right-radius:3px;cursor:nwse-resize}
+.busy .crect i{display:none}.busy .view{cursor:default}
+.ctool{display:flex;align-items:center;gap:8px;min-height:40px}
+.rbtn{height:40px;padding:0 14px 0 12px;border-radius:12px;border:0;background:var(--field);display:flex;align-items:center;gap:6px;cursor:pointer;font:500 14px var(--font);color:#1A1A1C;flex:none}
+.rbtn.sq{width:40px;padding:0;justify-content:center}
+.rbtn:hover{background:var(--field-h)}.rbtn:disabled{opacity:.5;cursor:default}
+.zb:focus{outline:none}.rbtn:focus{outline:none}.rbtn:focus-visible,.zb:focus-visible,.rlink:focus-visible{outline:2px solid #1A1A1C;outline-offset:2px}
+.zgrp{display:flex;align-items:center;gap:2px;height:40px;border-radius:12px;background:var(--field);padding:0 4px}
+.zgrp .zb{width:36px;height:32px;border:0;background:none;border-radius:8px;display:grid;place-items:center;cursor:pointer}
+.zgrp .zb:hover{background:var(--field-h)}.zgrp .zb:disabled{opacity:.35;cursor:default;background:none}
+.zgrp output{min-width:44px;text-align:center;font:500 14px var(--font);font-variant-numeric:tabular-nums}
+.rlink{margin-left:auto;border:0;background:none;font:500 14px var(--font);color:var(--green);cursor:pointer;padding:8px 4px}
+.rlink[hidden]{display:none}
+.cbtns{display:flex;flex-direction:column;gap:8px}
+.cbtns .btn{width:100%;flex:none}
+.cbtns .btn:disabled{opacity:1;background:var(--field);color:var(--soft)}
+.snack{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:#1f1f22;color:#fff;border-radius:12px;padding:12px 18px;font-size:14px;z-index:50;display:flex;gap:10px;align-items:center}
+.snack i{width:18px;height:18px;border-radius:50%;background:var(--err);font:700 12px/18px var(--font);text-align:center;font-style:normal}
+.toast{position:fixed;left:50%;top:20px;transform:translateX(-50%);background:#1f1f22;color:#fff;border-radius:12px;padding:12px 18px;font-size:14px;z-index:50}
+/* demo panel */
+.demo{position:fixed;right:16px;bottom:16px;width:300px;max-height:calc(100vh - 32px);overflow:auto;background:#1B1B1F;color:#EDEDF0;border-radius:16px;padding:14px 16px;z-index:40;font-size:13px;box-shadow:0 12px 40px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:12px}
+.demo .dh{display:flex;align-items:center;justify-content:space-between}
+.demo .dh b{font-size:12px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;color:#B9B8C2}
+.demo .tg{background:#2C2C33;border:0;color:#EDEDF0;border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer}
+.demo fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.demo legend{color:#9C9BA6;font-size:12px;margin-bottom:4px;padding:0}
+.demo label{display:flex;gap:8px;align-items:center;cursor:pointer;padding:3px 0}
+.demo input{accent-color:#7FD3A6;margin:0}
+.demo .jump{display:flex;flex-wrap:wrap;gap:6px}
+.demo .jump button{background:#2C2C33;border:0;color:#EDEDF0;border-radius:8px;padding:5px 9px;font-size:12px;cursor:pointer}
+.demo .jump button:hover,.demo .tg:hover{background:#3A3A42}
+.demo .jump button.cur{background:#7FD3A6;color:#111}
+.demo .note{color:#9C9BA6;font-size:12px;margin:0}
+.demo.min>*:not(.dh){display:none}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<div class="screen" id="screen"><div id="app"></div><div id="modal"></div></div>
+<aside class="demo" id="demo"></aside>
+<input type="file" id="file" accept="image/*" hidden>
+<script src="coin/lottie.min.js"></script>
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ---------- icons ---------- */
+const I={
+ trash:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>',
+ plus:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>',
+ x:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" stroke="#000" stroke-width="1.5" stroke-linecap="round"/></svg>',
+ back:'<svg width="20" height="20" viewBox="0 0 20 20"><path d="M12.5 4.5L7 10l5.5 5.5" fill="none" stroke="#000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ check:'<svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.3l2.6 2.6L11 4.5" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ chev:'<svg width="16" height="16" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ cal:'<svg class="cal" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="#333" stroke-width="1.3"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" stroke="#333" stroke-width="1.3"/></svg>',
+ book:'<svg viewBox="0 0 20 20"><path d="M2.5 4.5c2.5-1 5-1 7.5.5 2.5-1.5 5-1.5 7.5-.5v11c-2.5-1-5-1-7.5.5-2.5-1.5-5-1.5-7.5-.5z M10 5v11" fill="none" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+ hand:'<svg viewBox="0 0 20 20"><path d="M6.5 10V4.5a1 1 0 012 0V9M8.5 9V3a1 1 0 012 0v6M10.5 9V3.8a1 1 0 012 0V9.5M12.5 9.5V6a1 1 0 012 0v5.5c0 3.5-2 6-5 6-2.3 0-3.6-1.2-4.8-3.2L3 10.6a1 1 0 011.6-1.2l1.9 2" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ card:'<svg viewBox="0 0 20 20"><rect x="2.5" y="4.5" width="15" height="11" rx="2" fill="none" stroke="#000" stroke-width="1.3"/><rect x="4.8" y="7.2" width="4" height="4" rx=".8" fill="#000"/><path d="M11 8h4.5M11 10.5h3" stroke="#000" stroke-width="1.3" stroke-linecap="round"/></svg>',
+ img:'<svg viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="14" rx="2" fill="none" stroke="#000" stroke-width="1.3"/><circle cx="7.5" cy="7.5" r="1.4" fill="#000"/><path d="M3.5 15l4.5-4.5 3 3 2-2 3.5 3.5" fill="none" stroke="#000" stroke-width="1.3" stroke-linejoin="round"/></svg>',
+ face:'<svg viewBox="0 0 20 20"><path d="M3 7V5a2 2 0 012-2h2M13 3h2a2 2 0 012 2v2M17 13v2a2 2 0 01-2 2h-2M7 17H5a2 2 0 01-2-2v-2M7.5 8v1M12.5 8v1M7.5 12.5c1.5 1.3 3.5 1.3 5 0" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"/></svg>',
+ user:'<svg viewBox="0 0 20 20"><circle cx="10" cy="7" r="3.5" fill="none" stroke="#000" stroke-width="1.3"/><path d="M3.5 17.5c.8-3.4 3.4-5.5 6.5-5.5s5.7 2.1 6.5 5.5" fill="none" stroke="#000" stroke-width="1.3" stroke-linecap="round"/></svg>',
+ sun:'<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.3" fill="none" stroke="#000" stroke-width="1.3"/><path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4" stroke="#000" stroke-width="1.3" stroke-linecap="round"/></svg>',
+ eye:'<svg viewBox="0 0 20 20"><path d="M1.8 10S4.8 4.5 10 4.5 18.2 10 18.2 10 15.2 15.5 10 15.5 1.8 10 1.8 10z" fill="none" stroke="#000" stroke-width="1.3"/><circle cx="10" cy="10" r="2.4" fill="none" stroke="#000" stroke-width="1.3"/></svg>',
+ doc:'<svg width="34" height="34" viewBox="0 0 34 34"><rect x="5" y="3" width="24" height="28" rx="4" fill="#fff" stroke="#000" stroke-width="1.6"/><path d="M10 11h14M10 16h14M10 21h8" stroke="#000" stroke-width="1.6" stroke-linecap="round"/></svg>',
+ rot:'<svg width="18" height="18" viewBox="0 0 18 18"><path d="M3 9a6 6 0 106-6H6.5M6.5 3L9 .8M6.5 3L9 5.2" fill="none" stroke="#000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ rl:'<svg width="18" height="18" viewBox="0 0 18 18"><path d="M4 7.5A5.5 5.5 0 1 1 4.6 12" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/><path d="M3.5 3.5v4h4" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ rr:'<svg width="18" height="18" viewBox="0 0 18 18"><path d="M14 7.5A5.5 5.5 0 1 0 13.4 12" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round"/><path d="M14.5 3.5v4h-4" fill="none" stroke="#000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ zo:'<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.8" fill="none" stroke="#000" stroke-width="1.4"/><path d="M10.6 10.6L14 14M5 7h4" stroke="#000" stroke-width="1.4" stroke-linecap="round"/></svg>',
+ zi:'<svg width="16" height="16" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.8" fill="none" stroke="#000" stroke-width="1.4"/><path d="M10.6 10.6L14 14M5 7h4M7 5v4" stroke="#000" stroke-width="1.4" stroke-linecap="round"/></svg>',
+ file:'<svg width="36" height="36" viewBox="0 0 36 36"><path d="M9 36H27C31.97 36 36 31.97 36 27V13.66L24 0H9C4.03 0 0 4.03 0 9V27C0 31.97 4.03 36 9 36Z" fill="#fff"/><path transform="translate(23.2 -.1)" d="M.6 2.37L.8 0 12.8 13.75 6.66 11.65C2.74 10.31.25 6.48.6 2.37Z" fill="#747167" fill-opacity=".3"/></svg>',
+ ok:'<svg width="30" height="30" viewBox="0 0 30 30"><path d="M8 15.5l5 5L22.5 10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+
+/* ---------- data ---------- */
+const STEPS={
+ ip:['Выберите условия','Загрузите паспорт','Сделайте селфи'],
+ ooo:['Выберите условия','Загрузите паспорт руководителя','Сделайте селфи','Загрузите паспорта бенефициаров','Загрузите документы организации']
+};
+const PASSPORT={sur:'Нуждин',name:'Сергей',pat:'Иванович',bd:'12.04.1987',ser:'45 12',num:'345678',idate:'10.09.2007',code:'770-001',by:'ОВД района Хамовники г. Москвы',bp:'г. Пенза'};
+const NEW_BENS=[{name:'Смирнова Ольга Петровна',d:{sur:'Смирнова',name:'Ольга',pat:'Петровна',bd:'09.02.1985',ser:'45 09',num:'771203',idate:'15.03.2005',code:'770-021',by:'ОВД района Арбат г. Москвы',bp:'г. Москва'}},{name:'Орлов Денис Сергеевич',d:{sur:'Орлов',name:'Денис',pat:'Сергеевич',bd:'27.08.1992',ser:'46 12',num:'530918',idate:'05.09.2012',code:'500-034',by:'ТП УФМС России по Московской обл. в г. Королёв',bp:'г. Королёв'}}];
+const BENS=[{name:'Васильев Антон Викторович',share:74,d:{sur:'Васильев',name:'Антон',pat:'Викторович',bd:'03.11.1979',ser:'46 05',num:'118734',idate:'21.12.2004',code:'500-112',by:'ТП УФМС России по Московской обл. в г. Химки',bp:'г. Химки'}},
+ {name:'Кузнецова Мария Игоревна',share:26,d:{sur:'Кузнецова',name:'Мария',pat:'Игоревна',bd:'17.06.1990',ser:'45 15',num:'602411',idate:'02.07.2015',code:'770-045',by:'ОУФМС России по г. Москве по р-ну Тверской',bp:'г. Тверь'}}];
+const FIELDS=[['sur','Фамилия','Иванов'],['name','Имя','Иван'],['pat','Отчество (если есть)','Иванович'],['bd','Дата рождения','дд.мм.гггг',1],['ser','Серия паспорта','00 00'],['num','Номер паспорта','000000'],['idate','Дата выдачи','дд.мм.гггг',1],['code','Код подразделения','000-000'],['by','Кем выдан','Укажите как в паспорте',0,1],['bp','Место рождения','Укажите как в паспорте',0,1]];
+const SPREAD={main:{t:'Сделайте фото главного разворота',slot:'Разворот паспорта с фотографией',img:'pass-main.webp',file:'passport_main.jpg'},
+ reg:{t:'Сделайте фото разворота с регистрацией',slot:'Разворот паспорта с регистрацией',img:'pass-reg.webp',file:'passport_registration.jpg'}};
+const OUTCOMES=[['ok','Всё распознали'],['partial','Часть полей не распознали'],['down','Сервис распознавания недоступен'],['bad','Фото не подходит → со 2-й попытки ок'],['exhaust','Фото не подходит 3 раза → ручной ввод']];
+const REQS=[['main','Главный разворот'],['reg','Страница регистрации'],['all','Всё вместе'],['fields','Поля паспорта'],['ben','Бенефициары']];
+
+let S;
+function reset(flow){
+ const keep=S?{outcome:S.outcome,req:S.req,multi:S.multi,saveFail:S.saveFail}:{outcome:'ok',req:'main',multi:true,saveFail:false};
+ S={...keep,flow:flow||'ip',screen:flow==='req'?'home':'terms',files:{},errs:{},attempts:0,form:{},mode:'ok',ozon:true,sum:5000000,term:4,tab:'profit',
+   benOpen:0,benMode:'upload',open:{},bens:BENS.map((b,i)=>({...b,id:i})),benSeq:2};
+}
+reset('ip');
+
+/* ---------- helpers ---------- */
+const money=n=>n.toLocaleString('ru-RU').replace(/,/g,' ')+' ₽';
+function stepsHTML(){
+ const ooo=S.flow==='ooo'||(S.flow==='req'&&S.req==='ben');
+ const list=STEPS[ooo?'ooo':'ip'];
+ const map=ooo?{terms:0,upload:1,recog:1,check:1,selfie:2,ben:3,benrecog:3,bencheck:3,orgdocs:4,code:4,done:5,req:3}:{terms:0,upload:1,recog:1,check:1,selfie:2,code:2,done:3,req:1};
+ const cur=map[S.screen]??0;const err=S.screen==='req';
+ return '<ol class="steps">'+list.map((t,i)=>{const c=i<cur?'ok':i===cur?(err?'er':'on'):'';
+  return `<li class="${c}"><span class="n">${c==='ok'?I.check:c==='er'?'<svg width="16" height="16" viewBox="5 17 16 16" fill="#fff" aria-label="Нужно исправить"><path d="M13.667 21a.667.667 0 0 0-1.334 0v5a.667.667 0 0 0 1.334 0v-5ZM13 28a1 1 0 1 0 0 2h.007a1 1 0 1 0 0-2H13Z"/></svg>':i+1}</span>${t}</li>`}).join('')+'</ol>';
+}
+function head(t,p){return `<div class="head"><h1>${t}</h1>${p?`<p>${p}</p>`:''}</div>`}
+function bar(back=true,label='Продолжить',act='next',legal=''){return `<div class="bar"${legal?' style="flex-wrap:wrap;row-gap:12px"':''}>${legal?`<div class="legal" style="flex-basis:100%">${legal}</div>`:''}${back?`<button class="btn back" data-a="back" aria-label="Назад">${I.back}</button>`:''}${label?`<button class="btn primary" data-a="${act}" id="cta">${label}</button>`:''}</div>`}
+function alertBox(t,s){return `<div class="alert"><i>!</i><div>${t?`<b>${t}</b>`:''}<span>${s}</span></div></div>`}
+function slot(key,title,sub='JPG, JPEG, PNG или HEIC, до 10 Мб'){
+ const f=S.files[key];const e=S.errs[key];
+ if(f) return `<div class="slot has"><div class="r"><span class="jpg">${I.file}<em>${(f.name.split('.').pop()||'jpg').toUpperCase().replace('JPEG','JPG').slice(0,4)}</em></span><span class="tx"><b>${esc(f.name)}</b><small>${f.size}</small></span><button class="x" data-a="rm" data-k="${key}" aria-label="Удалить">${I.x}</button></div></div>`;
+ return `<div class="slot" id="slot-${key}"><button class="r" data-a="pick" data-k="${key}"><span class="pl">${I.plus}</span><span class="tx"><b>${title}</b><small>${sub}</small></span></button>${e?`<div class="note">${e}</div>`:''}</div>`;
+}
+const RULES=[[I.book,'В кадре разворот паспорта с уголками'],[I.hand,'Пальцы не закрывают серию, номер и другую информацию'],[I.card,'Текст легко читается: нет размытия, теней или бликов'],[I.img,'Фото цветное, сфотографирован оригинал паспорта без обложки']];
+function spreadCard(which,key,warn){
+ const s=SPREAD[which];
+ return `<section class="card"><div class="ill" style="background-image:url(${s.img})"></div><h2>${s.t}</h2>
+ <ul class="rules">${RULES.map(r=>`<li>${r[0]}${r[1]}</li>`).join('')}</ul>
+ <div class="info"><i>i</i><span>Скан-копия документа, фото монитора или снимки, сделанные с помощью приложений для сканирования, не пройдут проверку</span></div>
+ ${warn?`<div class="info w"><i>!</i><span>${warn}</span></div>`:''}
+ ${slot(key,s.slot)}</section>`;
+}
+function formHTML(prefix,data,opt={}){
+ // opt.miss: set of keys not recognized; opt.diff: keys mismatched; opt.empty: all empty
+ const v=k=>S.form[prefix+k]??(opt.empty||opt.miss?.includes(k)?'':data[k]);
+ const cit=S.form[prefix+'cit']??!opt.empty;
+ const noPat=S.form[prefix+'nopat']||false;
+ const fl=opt.only?FIELDS.filter(f=>opt.only.includes(f[0])):FIELDS;
+ return `<section class="card">${opt.only?'':`<label class="chk"><input type="checkbox" data-f="${prefix}cit" ${cit?'checked':''}>${opt.citLabel||'У меня российское гражданство'}</label>`}
+ <div class="fgrid">${fl.map(([k,l,ph,cal,ta])=>{
+  const miss=opt.miss?.includes(k)&&!S.touched?.[prefix+k];const diff=opt.diff?.includes(k)&&!S.touched?.[prefix+k];
+  const bad=S.bad?.[prefix+k];
+  const cls=['fld',ta?'':'',miss?'miss':'',diff?'diff':'',bad?'bad':''].join(' ');
+  const inp=ta?`<textarea class="inp" data-f="${prefix+k}" placeholder="${ph}">${esc(v(k))}</textarea>`:`<input class="inp" data-f="${prefix+k}" placeholder="${ph}" value="${esc(v(k))}" ${k==='pat'&&noPat?'disabled':''}>`;
+  return `<div class="${cls}" id="f-${prefix+k}"><label>${l}</label>${inp}${cal?I.cal:''}${miss?'<div class="note">Не распознано, введите вручную</div>':''}${diff?'<div class="note">Не совпадает с паспортом</div>':''}${bad&&!String(v(k)||'').trim()?'<div class="em">Заполните поле</div>':''}</div>`}).join('')}</div></section>`;
+}
+function contacts(prefix,def={}){return `<section class="card"><h2>Контакты</h2><div class="fgrid"><div class="fld"><label>Телефон</label><input class="inp" data-f="${prefix}ph" inputmode="tel" placeholder="+7 000 000-00-00" value="${esc(S.form[prefix+'ph']??def.ph??'')}"></div><div class="fld"><label>Электронная почта</label><input class="inp" data-f="${prefix}em" placeholder="example@domen.com" value="${esc(S.form[prefix+'em']??def.em??'')}"></div></div></section>`}
+
+/* ---------- screens ---------- */
+const V={};
+V.terms=()=>{
+ const p=(S.sum-100000)/(5000000-100000)*100,q=(S.term-1)/5*100;
+ const rate=4.2,turn=2080000;
+ const profit=Math.round(S.sum*0.0824*S.term/4/1000)*1000;
+ const pay=Math.round(S.sum*(1+rate/100*S.term)/S.term/100)*100;
+ const nf=n=>n===1?'месяц':n<5?'месяца':'месяцев';
+ return head('Выберите условия','')+
+ `<section class="card terms"><div class="row"><div><span class="lb">Сумма</span><div class="rng"><div class="val">${money(S.sum)}</div><input type="range" min="100000" max="5000000" step="50000" value="${S.sum}" data-r="sum" style="--p:${p}%" aria-label="Сумма"></div><div class="ends"><span>100 000 ₽</span><span>5 000 000 ₽</span></div><div class="rate">Ставка в месяц — <b>от ${String(rate).replace('.',',')}%</b></div></div>
+ <div><span class="lb">Срок</span><div class="rng"><div class="val">${S.term} ${nf(S.term)}</div><input type="range" min="1" max="6" step="1" value="${S.term}" data-r="term" style="--p:${q}%" aria-label="Срок"></div><div class="ends"><span>1 месяц</span><span>6 месяцев</span></div></div></div>
+ <div class="profit"><div><div class="seg"><button class="${S.tab==='profit'?'on':''}" data-a="tab" data-v="profit">Прибыль</button><button class="${S.tab==='pay'?'on':''}" data-a="tab" data-v="pay">Платёж</button></div>
+ ${S.tab==='profit'?`<div class="big">+${money(profit)}</div><div style="font-size:14px;margin-top:4px">Ваша прибыль, если вложите деньги в бизнес</div><p style="font-size:14px;margin:36px 0 8px">Для прогноза взяли ваш оборот за последние полгода — ${money(turn)} в месяц</p>`:`<div class="big">${money(pay)}</div><div style="font-size:14px;margin-top:4px">Ежемесячный платёж</div><p style="font-size:14px;margin:36px 0 8px">Всего вернуть — ${money(pay*S.term)}. Досрочное погашение без комиссии</p>`}
+ <div class="tiny">Расчёт предварительный и не является офертой</div></div>
+ <div class="bars"><div style="height:62px"><span>Сейчас</span></div><div style="height:176px"><span>Через ${S.term} ${nf(S.term)}</span></div></div></div></section>
+ <section class="card ozon"><div class="hd"><h2>Данные Ozon</h2><button class="lnk b" data-a="ozon">${S.ozon?'Не торгую на Ozon':'Торгую на Ozon'}</button></div>
+ ${S.ozon?`<div style="font-size:14px;margin-top:-8px">Учтём продажи на Ozon при расчёте лимита.<br>Client ID и API-ключ есть в Ozon Seller: «Настройки» → «Seller API»</div>
+ <div class="fgrid"><div class="fld"><label>Client ID</label><input class="inp" data-f="ozid" value="${esc(S.form.ozid||'')}"></div><div class="fld"><label>API-ключ</label><input class="inp" data-f="ozkey" value="${esc(S.form.ozkey||'')}"></div></div>
+ <div class="tiny" style="margin-top:-6px">Ключ только для чтения — мы увидим продажи, но не сможем ничего изменить. Данные не передаём третьим лицам</div>`:`<div style="font-size:14px;margin-top:-8px;color:var(--muted)">Рассчитаем лимит по продажам на Wildberries</div>`}</section>
+ <section class="card" style="padding:14px 20px"><div class="orgs"><label class="chk" style="font-size:12px"><input type="checkbox" data-a="multi" ${S.multi?'checked':''}>Хочу, чтобы заявку рассмотрели доступные организации</label><span class="sp"></span><span>Выбрано: ${S.multi?'3 из 3':'1 из 3'}</span>${I.chev}</div></section>
+ <div class="bar" style="flex-direction:column;gap:12px"><div class="legal">Нажимая «Продолжить», вы подтверждаете ознакомление <a href="#" onclick="return false">с условиями рассмотрения заявки</a></div><button class="btn primary" data-a="next" id="cta" style="width:100%;flex:none">Продолжить</button></div>`;
+};
+V.upload=()=>{
+ const lead=S.flow==='ooo';
+ const bad=S.errs.main&&S.attempts>0;
+ return head(lead?'Загрузите паспорт руководителя — распознаем данные':'Загрузите паспорт — распознаем данные','Распознаем данные и заполним анкету — вам останется проверить')+
+ (bad?alertBox('Не получилось распознать паспорт','Загрузите фото главного разворота ещё раз: оригинал паспорта, без бликов и пальцев на данных'):'')+
+ spreadCard('main','main')+spreadCard('reg','reg')+bar();
+};
+V.recog=()=>head(S.screen==='benrecog'?'Загрузите паспорта бенефициаров — распознаем данные':S.flow==='ooo'?'Загрузите паспорт руководителя — распознаем данные':'Загрузите паспорт — распознаем данные','Распознаем данные и заполним анкету — вам останется проверить')+
+ `<section class="card wait"><div class="coin" id="coin" role="img" aria-label="Идёт распознавание"></div><b>Распознаём данные</b><span>Проверьте данные на следующем экране —<br>при ошибке поправьте их вручную</span></section>`;
+V.benrecog=V.recog;
+V.check=()=>{
+ const m=S.mode;
+ if(m==='down'||m==='exhaust'){
+  return head('Введите данные')+alertBox(m==='down'?'Не получилось распознать автоматически':'Не получилось распознать паспорт',m==='down'?'Заполните данные вручную. Фото сохранили, загружать их снова не нужно':'Заполните данные вручную. Фото сохранили — их проверит специалист')+formHTML('p.',PASSPORT,{empty:true})+contacts('p.')+bar();
+ }
+ return head('Подтвердите данные или исправьте их вручную','Они должны совпадать с паспортом')+formHTML('p.',PASSPORT,{miss:m==='partial'?['sur','name','num']:null})+contacts('p.')+bar();
+};
+V.selfie=()=>head(S.flow==='ooo'?'Сделайте селфи с паспортом руководителя':'Сделайте селфи с паспортом','Так мы убедимся, что паспорт принадлежит '+(S.flow==='ooo'?'руководителю':'вам'))+
+ `<section class="card"><div class="ill" style="background-image:url(selfie.webp)"></div><h2>Как сделать селфи</h2><ul class="rules">${[[I.face,'В кадре лицо и разворот с фотографией целиком'],[I.user,'Паспорт не закрывает лицо'],[I.card,'Данные на развороте читаются'],[I.sun,'Нет бликов и теней, снято при хорошем свете'],[I.eye,'Глаза открыты, смотрите в камеру при хорошем освещении']].map(r=>`<li>${r[0]}${r[1]}</li>`).join('')}</ul>${slot('selfie','Селфи с паспортом')}</section>`+bar(true,'Продолжить','next','Нажимая «Продолжить», вы соглашаетесь с условиями соглашения <a href="#" onclick="return false">об использовании ПЭП</a>');
+function benName(b){return b.fresh&&!b.recognized?'Новый бенефициар':b.name}
+function benHead(b,open,extra='',act='acc',del=true){return `<div class="acc ${open?'open':''}" id="ben-${b.id}"><button class="acct" data-a="${act}" data-i="${b.id}" aria-expanded="${open}">${b.share?`<span class="tag">Доля — ${b.share}%</span>`:''}<b>${benName(b)}</b>${extra}<span class="chv">${I.chev}</span></button>${del&&S.bens.length>1?`<button class="del" data-a="delben" data-i="${b.id}" aria-label="Удалить: ${benName(b)}">${I.trash}</button>`:''}</div>`}
+const firstOpen=(b)=>b.id===S.bens[0]?.id;
+V.ben=()=>head('Загрузите паспорта бенефициаров — распознаем данные','Распознаем данные и заполним анкету — вам останется проверить')+
+ S.bens.map(b=>{const i=b.id;const open=S.open['b'+i]??firstOpen(b);const done=S.files['b'+i+'main']&&S.files['b'+i+'reg'];
+  return benHead(b,open,done&&!open?'<span class="ok">Загружено</span>':'')+(open?spreadCard('main','b'+i+'main')+spreadCard('reg','b'+i+'reg'):'')}).join('')+
+ `<button class="lnk addben" data-a="addben">Добавить бенефициара ${I.plus}</button>`+bar();
+V.bencheck=()=>head('Проверьте данные бенефициаров','Они должны совпадать с паспортами')+
+ S.bens.map(b=>{const i=b.id;const open=S.open['c'+i]??firstOpen(b);return benHead(b,open,'','acc2')+(open?formHTML('b'+i+'.',b.d,{citLabel:'Есть российское гражданство'})+contacts('b'+i+'.'):'')}).join('')+bar();
+V.orgdocs=()=>head('Загрузите документы организации')+`<section class="card"><div class="lbl">Устав организации со всеми изменениями и дополнениями</div>${slot('charter','Прикрепить файл','PDF, PNG, JPEG или JPG, до 10 Мб')}<div class="lbl">Решение о назначении директора</div>${slot('decision','Прикрепить файл','PDF, PNG, JPEG или JPG, до 10 Мб')}</section><div style="flex:1;min-height:200px"></div>`+bar();
+V.code=()=>head('Введите код, чтобы подтвердить данные','Отправили пуш-уведомление в приложение Wildberries на номер +7 ··· ··· 45–67')+
+ `<section class="card"><div class="otp" id="otp">${[0,1,2,3,4,5].map(i=>`<input inputmode="numeric" maxlength="1" data-o="${i}" aria-label="Цифра ${i+1}">`).join('')}</div><button class="resend" id="resend" data-a="resend" disabled>Получить новый код через <span id="sec">47</span> сек</button><p class="small" style="color:var(--soft);margin-top:-6px">Для демо подойдёт любой код из 6 цифр</p></section>
+ <section class="card"><p class="small">Если у вас отключены пуш-уведомления, проверьте «колокольчик» <a class="lnk">в приложении Wildberries</a></p>
+ ${S.multi?`<p class="small">Вводя код, вы даёте согласие на запрос в Бюро кредитных историй ${I.chev}</p>`:`<p class="small">Вводя код, вы даёте согласие на запрос <a class="lnk">в Бюро кредитных историй</a> и отправку <a class="lnk">заявления в ООО МКК «ВБ Финанс»</a></p>`}</section><div style="flex:1"></div>`+bar(true,'','');
+V.done=()=>{const req=S.flow==='req';return `<section class="done"><div class="coin" id="okcoin" role="img" aria-label="Готово"></div><div class="tx"><h2>${req?'Документы отправлены':'Заявка оформлена'}</h2><p>${req?'Проверим в течение 15 минут. Следите за статусом на главной странице портала → виджет <span style="white-space:nowrap">«Кредиты и финансирование»</span>':'Всё проверим и вернёмся в течение дня. Следите за статусом на главной странице портала → виджет <span style="white-space:nowrap">«Кредиты и финансирование»</span>'}</p></div></section>`};
+V.req=()=>{
+ const r=S.req;
+ if(r==='fields') return head('Исправьте паспортные данные','Специалист нашёл расхождения с фото паспорта')+formHTML('r.',PASSPORT,{diff:['sur','name','num']})+contacts('r.',{ph:'+7 909 674-21-88',em:'terexov.m@mail.ru'})+bar();
+ if(r==='ben') return head('Загрузите паспорта бенефициаров — распознаем данные','Распознаем данные и заполним анкету — вам останется проверить')+alertBox('','Обнаружили ошибки. Перезагрузите документы')+
+  benHead(BENS[0],true,'','acc',false)+spreadCard('main','r0main','Не видна серия и номер. Проверьте и прикрепите разворот паспорта бенефициара с фотографией')+
+  benHead(BENS[1],true,'','acc',false)+spreadCard('reg','r1reg','Нет актуального адреса регистрации. Проверьте и прикрепите разворот паспорта бенефициара с актуальными отметками о регистрации')+bar(true,'Отправить');
+ const msg={main:'Фото главного разворота размыто — не читаются серия и номер. Проверьте и прикрепите заново разворот паспорта с фотографией',
+  reg:'На фото нет актуального адреса регистрации. Проверьте и прикрепите заново разворот паспорта с регистрацией',
+  all:''}[r];
+ if(r==='all') return head('Загрузите паспорт — распознаем данные','Распознаем данные и заполним анкету — вам останется проверить')+alertBox('','Обнаружили ошибки. Перезагрузите документы')+
+  spreadCard('main','rmain','Срок действия документа истёк. Проверьте и прикрепите разворот паспорта с фотографией')+
+  spreadCard('reg','rreg','Нет актуального адреса регистрации. Проверьте и прикрепите разворот паспорта с последними отметками о регистрации')+bar();
+ return head('Загрузите паспорт — распознаем данные','Распознаем данные и заполним анкету — вам останется проверить')+alertBox('',msg)+(r!=='reg'?spreadCard('main','rmain'):'')+(r!=='main'?spreadCard('reg','rreg'):'')+bar(true,'Отправить');
+};
+
+/* ---------- render ---------- */
+let timer=null;
+function render(){
+ clearInterval(timer);clearTimeout(timer);coinStop();
+ const app=$('#app');const keepY=S.screen===render.last?(document.querySelector('.sheet')?.scrollTop||0):0;render.last=S.screen;queueMicrotask(()=>{const sh=document.querySelector('.sheet');if(sh&&keepY)sh.scrollTop=keepY});
+ if(S.screen==='home'){app.innerHTML=`<div class="home"><img src="home.webp" alt="Главная WB Partners"><button class="hot" data-a="openreq" aria-label="Открыть дозапрос: Деньги на любые цели — Уточните данные"></button></div>`;demo();return;}
+ const top=`<div class="top"><button class="x" data-a="close" aria-label="Закрыть"></button></div>`;
+ if(S.screen==='done'){app.innerHTML=top+`<div class="sheet fin"><main>${V.done()}</main></div>`;
+  const el=$('#okcoin');COIN['approve-tail'].then(d=>{if(!el.isConnected)return;coinStop();const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+   coinAnim=lottie.loadAnimation({container:el,renderer:'svg',loop:false,autoplay:!still,animationData:d});if(still)coinAnim.goToAndStop(d.op-1,true)});
+  demo();return}
+ app.innerHTML=top+`<div class="sheet"><div class="grid">${stepsHTML()}<main class="col">${V[S.screen]()}</main></div></div>`;
+ if(S.screen==='recog'||S.screen==='benrecog') runRecog();
+ if(S.screen==='code') initCode();
+ demo();
+}
+function toTop(){$("#app").scrollTo(0,0);const sh=document.querySelector('.sheet');if(sh)sh.scrollTop=0}
+function go(scr,opts={}){S.screen=scr;S.bad={};render();if(!opts.keepScroll)toTop()}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#screen').appendChild(d);setTimeout(()=>d.remove(),2200)}
+
+/* ---------- recognition ---------- */
+/* монета: idle в цикле, по ответу доигрываем петлю до 64-го кадра и запускаем хвост (README coin-lottie) */
+const COINC={};const COIN=new Proxy({},{get:(_,n)=>COINC[n]||(COINC[n]=fetch('coin/'+n+'.json').then(r=>r.json()))});
+addEventListener('load',()=>setTimeout(()=>['idle','approve-tail','decline-tail'].forEach(n=>COIN[n]),300));
+let coinAnim=null;
+function coinStop(){if(coinAnim){coinAnim.destroy();coinAnim=null}}
+function coinStart(el){coinStop();
+ return COIN.idle.then(d=>{if(!el.isConnected)return null;
+  const a=lottie.loadAnimation({container:el,renderer:'svg',loop:true,autoplay:!matchMedia('(prefers-reduced-motion:reduce)').matches,animationData:d});coinAnim=a;return a})}
+function coinFinish(el,ok,cb){
+ const tailP=COIN[ok?'approve-tail':'decline-tail'];
+ Promise.all([tailP,Promise.resolve(coinAnim)]).then(([tail,a])=>{
+  if(!el.isConnected)return;
+  const startTail=()=>{coinStop();el.innerHTML='';
+   const t=lottie.loadAnimation({container:el,renderer:'svg',loop:false,autoplay:true,animationData:tail});coinAnim=t;
+   setTimeout(cb,900)};
+  if(!a||a.isPaused){startTail();return}
+  const f=Math.floor(a.currentFrame);
+  a.loop=false;a.addEventListener('complete',startTail,{once:true});
+  // если уже за точкой склейки — докручиваем до конца оборота и затем до 64
+  if(f<=64)a.playSegments([f,64],true);else a.playSegments([[f,120],[0,64]],true);
+ });
+}
+function runRecog(){
+ const el=$('#coin');if(!el)return;
+ const o=S.outcome;
+ // готовим, чем закончится
+ let ok=true,next;
+ if(S.screen==='benrecog')next=()=>go('bencheck');
+ else if(o==='exhaust'){ok=false;next=()=>{S.mode='exhaust';S.touched={};go('check')}}
+ else if(o==='bad'||o==='exhaust'){
+  const limit=o==='bad'?1:3;
+  if(S.attempts<limit){S.attempts++;
+   if(o==='exhaust'&&S.attempts>=3){ok=false;next=()=>{S.mode='exhaust';go('check')}}
+   else{ok=false;next=()=>{delete S.files.main;S.errs.main='Фото не подошло — сфотографируйте разворот заново';go('upload')}}}
+  else next=()=>{S.mode='ok';go('check')};
+ } else{if(o==='down')ok=false;next=()=>{S.mode=o;S.touched={};go('check')}}
+ coinStart(el);
+ timer=setTimeout(()=>coinFinish(el,ok,()=>{coinStop();if($('#coin')===el)next()}),3300);
+}
+
+/* ---------- code ---------- */
+function initCode(){
+ let s=47;const ins=[...document.querySelectorAll('[data-o]')];ins[0].focus();
+ timer=setInterval(()=>{s--;const e=$('#sec');if(!e){clearInterval(timer);return}
+  if(s<=0){clearInterval(timer);const b=$('#resend');b.disabled=false;b.classList.add('on');b.textContent='Получить новый код'}else e.textContent=s},1000);
+ ins.forEach((inp,i)=>{
+  inp.addEventListener('input',()=>{inp.value=inp.value.replace(/\D/g,'').slice(-1);if(inp.value&&ins[i+1])ins[i+1].focus();
+   if(ins.every(x=>x.value)){ins.forEach(x=>x.disabled=true);setTimeout(()=>go('done'),600)}});
+  inp.addEventListener('keydown',e=>{if(e.key==='Backspace'&&!inp.value&&ins[i-1]){ins[i-1].focus();ins[i-1].value=''}});
+  inp.addEventListener('paste',e=>{const t=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);if(t){e.preventDefault();t.split('').forEach((c,j)=>{if(ins[j])ins[j].value=c});ins[Math.min(t.length,5)].focus();ins[5].dispatchEvent(new Event('input'))}});
+ });
+}
+
+/* ---------- validation & navigation ---------- */
+function focusFirst(sel,inner){requestAnimationFrame(()=>{const f=document.querySelector(sel);if(!f)return;f.scrollIntoView({behavior:'smooth',block:'center'});const t=f.querySelector(inner);t&&t.focus({preventScroll:true})})}
+function need(keys){
+ let ok=true;keys.forEach(k=>{if(!S.files[k]){S.errs[k]=S.errs[k]||'Прикрепите фото';ok=false}});
+ if(!ok){render();focusFirst('.slot:has(.note)','button.r')}
+ return ok;
+}
+function validateForm(prefix,keys){
+ S.bad={};keys.forEach(k=>{if(k==='pat')return;const el=document.querySelector(`[data-f="${prefix+k}"]`);if(el&&!el.value.trim())S.bad[prefix+k]=1});
+ if(Object.keys(S.bad).length){const b=S.bad;render();S.bad=b;focusFirst('.fld.bad','.inp');return false}
+ return true;
+}
+function busy(fn){const b=$('#cta');if(b){b.disabled=true;b.innerHTML='<span class="spin"></span>'}setTimeout(fn,700)}
+const NEXT={
+ terms:()=>busy(()=>go('upload')),
+ upload:()=>{if(need(['main','reg'])){S.errs={};go('recog')}},
+ check:()=>{if(validateForm('p.',FIELDS.map(f=>f[0])))busy(()=>go('selfie'))},
+ selfie:()=>{if(need(['selfie']))busy(()=>go(S.flow==='ooo'?'ben':'code'))},
+ ben:()=>{const ks=S.bens.flatMap(b=>['b'+b.id+'main','b'+b.id+'reg']);const miss=ks.find(k=>!S.files[k]);if(miss){S.open['b'+miss.match(/\d+/)[0]]=true;need(ks);return}S.bens.forEach(b=>b.recognized=true);go('benrecog')},
+ bencheck:()=>{let bad=null;S.bens.forEach(b=>{const i=b.id;FIELDS.forEach(([k])=>{if(k==='pat')return;const v=S.form['b'+i+'.'+k]??b.d[k];if(!String(v).trim())bad=bad??i})});
+  if(bad!==null){S.open['c'+bad]=true;render();validateForm('b'+bad+'.',FIELDS.map(f=>f[0]));return}busy(()=>go('orgdocs'))},
+ orgdocs:()=>{if(need(['charter','decision']))busy(()=>go('code'))},
+ req:()=>{const r=S.req;const ks=r==='main'?['rmain']:r==='reg'?['rreg']:r==='all'?['rmain','rreg']:r==='ben'?['r0main','r1reg']:[];
+  if(r==='fields'){const left=['sur','name','num'].filter(k=>!S.touched?.['r.'+k]);if(left.length){S.bad={};left.forEach(k=>S.bad['r.'+k]=1);const b=S.bad;render();S.bad=b;focusFirst('.fld.bad','.inp');return}}
+  if(need(ks))busy(()=>go('done'))}
+};
+const BACK={upload:'terms',check:'upload',selfie:'check',ben:'selfie',bencheck:'ben',orgdocs:'bencheck',code:()=>S.flow==='ooo'?'orgdocs':'selfie',req:'home'};
+
+/* ---------- file picking & crop ---------- */
+let pickKey=null;
+function demoPassport(kind){
+ const c=document.createElement('canvas');const x=c.getContext('2d');
+ if(kind==='selfie'||kind==='doc'){
+  c.width=1000;c.height=720;x.fillStyle=kind==='doc'?'#e9e9ee':'#cfc6bd';x.fillRect(0,0,1000,720);
+  if(kind==='selfie'){x.fillStyle='#E7D2C3';x.beginPath();x.arc(420,330,170,0,7);x.fill();x.fillStyle='#6b4f3a';x.beginPath();x.arc(420,250,175,Math.PI,0);x.fill();x.fillStyle='#F7EEF0';x.fillRect(620,240,220,300);x.fillStyle='#C9A7B2';x.fillRect(640,380,70,90)}
+  else{x.fillStyle='#fff';x.fillRect(160,40,680,640);x.fillStyle='#bbb';for(let i=0;i<16;i++)x.fillRect(220,100+i*34,i%3?560:380,10)}
+  return c.toDataURL('image/jpeg',.85);
+ }
+ // portrait spread: two pages stacked, on a dark table with margins (so cropping matters)
+ c.width=820;c.height=1100;x.fillStyle='#4a4f4c';x.fillRect(0,0,820,1100);
+ x.save();x.translate(410,550);x.rotate(kind==='reg'?.03:-.025);
+ const W=640,H=900,px=-W/2,py=-H/2;
+ x.fillStyle='#F8EEF1';x.fillRect(px,py,W,H);
+ x.fillStyle='#E9D6DD';for(let i=0;i<H;i+=14)x.fillRect(px,py+i,W,1);
+ x.fillStyle='#D7BCC6';x.fillRect(px,-3,W,6);
+ x.fillStyle='#C04A62';x.fillRect(px,-26,W,14);
+ if(kind==='main'){
+  x.fillStyle='#A88895';x.font='600 18px serif';x.textAlign='center';x.fillText('Р О С С И Й С К А Я   Ф Е Д Е Р А Ц И Я',0,py+46);x.textAlign='left';
+  x.fillStyle='#4a3a40';x.font='15px sans-serif';['МО УФМС РОССИИ','ПО МУРМАНСКОЙ ОБЛАСТИ','В ГОРОДЕ МОНЧЕГОРСК'].forEach((t,i)=>x.fillText(t,px+120,py+90+i*26));
+  x.fillText('05 . 11 . 2008          123 - 005',px+120,py+180);
+  x.strokeStyle='#C98AA5';x.lineWidth=3;x.beginPath();x.arc(60,py+300,70,0,7);x.stroke();x.beginPath();x.arc(60,py+300,52,0,7);x.stroke();
+  x.strokeStyle='#333';x.lineWidth=2;x.beginPath();x.moveTo(-200,py+300);x.bezierCurveTo(-160,py+250,-140,py+340,-100,py+290);x.stroke();
+  x.fillStyle='#C9A7B2';x.fillRect(px+30,40,170,230);x.fillStyle='#e8c9a8';x.beginPath();x.ellipse(px+115,130,50,62,0,0,7);x.fill();x.fillStyle='#8a5a3a';x.beginPath();x.ellipse(px+115,100,58,50,0,Math.PI,0);x.fill();
+  x.fillStyle='#3a3035';x.font='17px sans-serif';['ХАЛАБУДИНА','ЮЛИЯ','АЛЕКСЕЕВНА','Ж        17 . 10 . 1988','г. МОНЧЕГОРСК'].forEach((t,i)=>x.fillText(t,px+240,80+i*44));
+  x.fillStyle='#B04A5C';x.font='700 24px monospace';x.save();x.translate(W/2-24,py+60);x.rotate(Math.PI/2);x.fillText('45 12  345678',0,0);x.restore();
+  x.save();x.translate(W/2-24,80);x.rotate(Math.PI/2);x.fillText('45 12  345678',0,0);x.restore();
+ }else{
+  x.fillStyle='#A88895';x.font='600 16px serif';x.fillText('МЕСТО ЖИТЕЛЬСТВА',px+40,py+40);x.fillText('МЕСТО ЖИТЕЛЬСТВА',px+40,30);
+  x.strokeStyle='#5B4A8A';x.lineWidth=2.5;x.strokeRect(px+300,py+70,280,190);
+  x.fillStyle='#4B3D7A';x.font='14px monospace';['ЗАРЕГИСТРИРОВАН','15 ОКТЯБРЯ 2009 г.','г. Москва','ул. Тверская','дом 12  кв 45','ОУФМС России по г. Москве'].forEach((t,i)=>x.fillText(t,px+315,py+100+i*26));
+  x.strokeStyle='#333';x.beginPath();x.moveTo(px+470,py+245);x.bezierCurveTo(px+500,py+215,px+520,py+260,px+560,py+230);x.stroke();
+  x.fillStyle='rgba(200,160,175,.35)';x.font='700 120px serif';x.fillText('4',px+90,py+300);x.fillText('5',px+330,py+360);x.fillText('6',px+90,250);x.fillText('7',px+330,300);
+ }
+ x.restore();return c.toDataURL('image/jpeg',.88);
+}
+$('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ const size=(f.size/1048576).toFixed(1).replace('.',',')+' Мб';
+ // селфи: в прототипе вместо выбранного файла показываем заглушку
+ if(/selfie$/.test(pickKey)&&(f.type.startsWith('image/')||/\.heic$/i.test(f.name))){afterPick('selfie-demo.webp',f.name,size);return}
+ if(!f.type.startsWith('image/')||/heic/i.test(f.type)){if(/main$|reg$|selfie/.test(pickKey)&&!/heic/i.test(f.type+f.name)){snack('Нужно фото: JPG, JPEG, PNG или HEIC');return}attach(pickKey,null,f.name,size);return}
+ const r=new FileReader();r.onload=()=>afterPick(r.result,f.name,size);r.readAsDataURL(f)});
+function afterPick(url,name,size){
+ const k=pickKey;if(/main$|reg$|selfie$/.test(k))cropModal(url,name,size);else{attach(k,url,name,size)}
+}
+function attach(k,thumb,name,size){S.files[k]={name,size,thumb};delete S.errs[k];$('#modal').innerHTML='';render();
+ const sl=document.querySelector(`[data-k="${k}"]`);sl&&sl.closest('.slot').scrollIntoView({block:'nearest'})}
+let cropBusy=false;
+function cropModal(url,name,size){
+ const img=new Image();img.onload=()=>{
+  const sf=/selfie$/.test(pickKey),which=/reg$/.test(pickKey)?'reg':'main';
+  const title=sf?'Селфи с паспортом':which==='reg'?'Фото разворота с регистрацией':'Фото главного разворота';
+  const sub=sf?'Проверьте: лицо и разворот с фото видны целиком, данные читаются, нет бликов':'Оставьте в рамке только разворот — так данные распознаются точнее';
+  $('#modal').innerHTML=`<div class="scrim" id="cscrim"><div class="modal crop" role="dialog" aria-modal="true" aria-label="${title}"><div class="mh"><h3>${title}</h3><button class="icon round" id="cx" aria-label="Закрыть">${I.x}</button></div>
+  <p class="msub">${sub}</p>
+  <div class="view" id="view" aria-label="Фото: перетащите, чтобы сдвинуть, колесо мыши — масштаб"><canvas id="cv"></canvas>${sf?'':`<div class="pbox" id="pb"><div class="crect" id="cr"><i class="tl" data-c="tl"></i><i class="tr" data-c="tr"></i><i class="bl" data-c="bl"></i><i class="br" data-c="br"></i></div></div>`}</div>
+  <div class="ctool"><button class="rbtn sq" id="rl" aria-label="Повернуть влево" title="Повернуть влево">${I.rl}</button><button class="rbtn sq" id="rr" aria-label="Повернуть вправо" title="Повернуть вправо">${I.rr}</button><div class="zgrp"><button class="zb" id="zo" aria-label="Уменьшить" title="Уменьшить">${I.zo}</button><output id="zv">100%</output><button class="zb" id="zi" aria-label="Увеличить" title="Увеличить">${I.zi}</button></div><button class="rlink" id="rs" hidden>Сбросить</button></div>
+  <div class="cbtns"><button class="btn primary" id="sv">Сохранить</button><button class="btn second" id="ot">Выбрать другое фото</button></div></div></div>`;
+  const cv=$('#cv'),view=$('#view'),cr=$('#cr'),pb=$('#pb');
+  const VW=view.clientWidth,VH=view.clientHeight,PAD=16,dpr=Math.min(2,devicePixelRatio||1),ZMAX=4;
+  cv.width=VW*dpr;cv.height=VH*dpr;const ctx=cv.getContext('2d');
+  let rot=0,z=1,px=0,py=0,R=null;cropBusy=false; // R — рамка в координатах окна
+  const dims=()=>rot%180?[img.height,img.width]:[img.width,img.height];
+  const k0=()=>{const [w,h]=dims();return Math.min((VW-2*PAD)/w,(VH-2*PAD)/h)};
+  const pbx=()=>{const [w,h]=dims(),k=k0()*z,bw=w*k,bh=h*k;return {x:VW/2+px-bw/2,y:VH/2+py-bh/2,w:bw,h:bh,k}};
+  const full=()=>{const b=pbx();return {x:b.x,y:b.y,w:b.w,h:b.h}};
+  // фото должно закрывать рамку; рамка — внутри окна
+  const clampPan=()=>{const [w,h]=dims(),k=k0()*z,bw=w*k,bh=h*k;const r=R||full();
+   const minx=r.x+r.w-VW/2-bw/2,maxx=r.x-VW/2+bw/2,miny=r.y+r.h-VH/2-bh/2,maxy=r.y-VH/2+bh/2;
+   px=minx>maxx?(minx+maxx)/2:Math.max(minx,Math.min(maxx,px));py=miny>maxy?(miny+maxy)/2:Math.max(miny,Math.min(maxy,py))};
+  const fitR=()=>{if(!R)return;const b=pbx();const x0=Math.max(R.x,b.x,0),y0=Math.max(R.y,b.y,0),x1=Math.min(R.x+R.w,b.x+b.w,VW),y1=Math.min(R.y+R.h,b.y+b.h,VH);R={x:x0,y:y0,w:x1-x0,h:y1-y0}};
+  const changed=()=>{if(rot||z!==1||Math.abs(px)>.5||Math.abs(py)>.5)return true;if(!R)return false;const f=full();return Math.abs(R.x-f.x)>.5||Math.abs(R.y-f.y)>.5||Math.abs(R.w-f.w)>.5||Math.abs(R.h-f.h)>.5};
+  const upd=()=>{const b=pbx();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,VW,VH);ctx.translate(VW/2+px,VH/2+py);ctx.rotate(rot*Math.PI/180);ctx.scale(b.k,b.k);ctx.drawImage(img,-img.width/2,-img.height/2);
+   if(pb){const vx=Math.max(0,b.x),vy=Math.max(0,b.y),vw=Math.min(VW,b.x+b.w)-vx,vh=Math.min(VH,b.y+b.h)-vy;
+    Object.assign(pb.style,{left:vx+'px',top:vy+'px',width:vw+'px',height:vh+'px'});
+    Object.assign(cr.style,{left:R.x-vx+'px',top:R.y-vy+'px',width:R.w+'px',height:R.h+'px'})}
+   $('#zv').textContent=Math.round(z*100)+'%';$('#zo').disabled=cropBusy||z<=1;$('#zi').disabled=cropBusy||z>=ZMAX;
+   $('#rs').hidden=!changed();view.classList.toggle('pan',z>1)};
+  const init=()=>{z=1;px=0;py=0;R=sf?null:full();upd()};
+  init();
+  const setZ=v=>{const nz=Math.max(1,Math.min(ZMAX,Math.round(v*100)/100));if(nz===z)return;const ccx=R?R.x+R.w/2:VW/2,ccy=R?R.y+R.h/2:VH/2;px=ccx-VW/2-(ccx-VW/2-px)*nz/z;py=ccy-VH/2-(ccy-VH/2-py)*nz/z;z=nz;if(z===1){px=0;py=0}fitR();clampPan();upd()};
+  $('#zo').onclick=()=>setZ(z-.25);$('#zi').onclick=()=>setZ(z+.25);
+  view.onwheel=e=>{e.preventDefault();if(!cropBusy)setZ(z*Math.exp(-e.deltaY/400))};
+  $('#rr').onclick=()=>{rot=(rot+90)%360;init()};$('#rl').onclick=()=>{rot=(rot+270)%360;init()};
+  $('#rs').onclick=()=>{rot=0;init()};
+  const MIN=60;let drag=null;
+  view.onpointerdown=e=>{if(cropBusy)return;const c=e.target.dataset&&e.target.dataset.c;e.preventDefault();drag={c,x:e.clientX,y:e.clientY,px,py,R:R&&{...R}};view.setPointerCapture(e.pointerId);if(!c)view.classList.add('grab')};
+  view.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+   if(!drag.c){px=drag.px+dx;py=drag.py+dy;clampPan();upd();return}
+   const b=pbx(),lo={x:Math.max(0,b.x),y:Math.max(0,b.y)},hi={x:Math.min(VW,b.x+b.w),y:Math.min(VH,b.y+b.h)};let {x,y,w,h}=drag.R,x1=x+w,y1=y+h;
+   if(drag.c[1]==='l')x=Math.max(lo.x,Math.min(x1-MIN,x+dx));else x1=Math.min(hi.x,Math.max(x+MIN,x1+dx));
+   if(drag.c[0]==='t')y=Math.max(lo.y,Math.min(y1-MIN,y+dy));else y1=Math.min(hi.y,Math.max(y+MIN,y1+dy));
+   R={x,y,w:x1-x,h:y1-y};upd()};
+  view.onpointerup=view.onpointercancel=()=>{drag=null;view.classList.remove('grab')};
+  const close=()=>{if(!cropBusy)$('#modal').innerHTML=''};
+  $('#cx').onclick=close;$('#cscrim').onclick=e=>{if(e.target.id==='cscrim')close()};
+  $('#ot').onclick=()=>{if(cropBusy)return;const k=pickKey;$('#modal').innerHTML='';pickKey=k;$('#file').click()};
+  $('#sv').onclick=()=>{
+   cropBusy=true;const m=document.querySelector('.modal.crop');m.classList.add('busy');
+   m.querySelectorAll('button').forEach(b=>b.disabled=true);
+   const lbl=setTimeout(()=>{$('#sv').textContent='Сохраняем…'},300);
+   const [w,h]=dims(),b=pbx();const r=R||{x:b.x,y:b.y,w:b.w,h:b.h};
+   const ix=(r.x-b.x)/b.k,iy=(r.y-b.y)/b.k,cw=r.w/b.k,ch=r.h/b.k,s2=Math.min(1,1600/Math.max(cw,ch));
+   const o=document.createElement('canvas');o.width=Math.round(cw*s2);o.height=Math.round(ch*s2);const g=o.getContext('2d');
+   g.scale(s2,s2);g.translate(-ix,-iy);g.translate(w/2,h/2);g.rotate(rot*Math.PI/180);g.drawImage(img,-img.width/2,-img.height/2);
+   setTimeout(()=>{clearTimeout(lbl);
+    if(S.saveFail){cropBusy=false;m.classList.remove('busy');m.querySelectorAll('button').forEach(b=>b.disabled=false);$('#sv').textContent='Сохранить';upd();
+     snack('Не удалось сохранить фото. Попробуйте ещё раз');return}
+    cropBusy=false;attach(pickKey,o.toDataURL('image/jpeg',.85),name.replace(/\.\w+$/,'')+'.jpg',size)},900);
+  };
+ };img.src=url;
+}
+function snack(t){const d=document.createElement('div');d.className='snack';d.innerHTML=`<i>!</i>${esc(t)}`;$('#screen').appendChild(d);setTimeout(()=>d.remove(),3200)}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-a]');if(!t)return;const a=t.dataset.a;
+ if(a==='mclose'){if(e.target===t||t.tagName==='BUTTON')$('#modal').innerHTML='';return}
+ if(t.tagName==='A')e.preventDefault();
+ switch(a){
+  case 'next':(NEXT[S.screen]||(()=>{}))();break;
+  case 'back':{const b=BACK[S.screen];if(S.screen==='check'&&(S.mode==='down'||S.mode==='exhaust')){go('upload');break}go(typeof b==='function'?b():b);break}
+  case 'close':reset(S.flow);render();toTop();toast('Заявка закрыта — начали сценарий заново');break;
+  case 'restart':reset(S.flow);render();toTop();break;
+  case 'pick':{pickKey=t.dataset.k;const doc=pickKey==='charter'||pickKey==='decision';const f=$('#file');f.accept=doc?'.pdf,image/png,image/jpeg':'image/jpeg,image/png,image/heic,.heic';f.click();break}
+  case 'rm':delete S.files[t.dataset.k];render();break;
+  case 'tab':S.tab=t.dataset.v;render();break;
+  case 'ozon':S.ozon=!S.ozon;render();break;
+  case 'multi':S.multi=t.checked;render();break;
+  case 'acc':{const k='b'+t.dataset.i;const cur=S.open[k]??String(S.bens[0]?.id)===t.dataset.i;S.open[k]=!cur;render();break}
+  case 'acc2':{const k='c'+t.dataset.i;const cur=S.open[k]??String(S.bens[0]?.id)===t.dataset.i;S.open[k]=!cur;render();break}
+  case 'delben':{const id=+t.dataset.i;const b=S.bens.find(x=>x.id===id);if(!b||S.bens.length<2)break;
+   S.bens=S.bens.filter(x=>x.id!==id);['main','reg'].forEach(s=>{delete S.files['b'+id+s];delete S.errs['b'+id+s]});
+   if(!S.bens.some(x=>S.open['b'+x.id]))S.open['b'+S.bens[0].id]=true;render();toast(`${benName(b)} — удалён из заявки`);break}
+  case 'addben':{const id=S.benSeq++;const p=NEW_BENS[(id-2)%NEW_BENS.length];S.bens.push({id,name:p.name,d:p.d,fresh:true});
+   S.bens.forEach(x=>S.open['b'+x.id]=false);S.open['b'+id]=true;render();
+   requestAnimationFrame(()=>{const h=document.getElementById('ben-'+id);h&&h.scrollIntoView({behavior:'smooth',block:'start'});h?.querySelector('.acct')?.focus({preventScroll:true})});break}
+  case 'openreq':S.screen='req';render();toTop();break;
+  case 'resend':toast('Отправили новый код');render();break;
+ }
+});
+function phm(v){let d=v.replace(/\D/g,'');if(v.trim().startsWith('+7'))d=d.slice(1);if(/^[78]/.test(d)&&d.length>10)d=d.slice(1);d=d.slice(0,10);let o='+7 '+d.slice(0,3);if(d.length>3)o+=' '+d.slice(3,6);if(d.length>6)o+='-'+d.slice(6,8);if(d.length>8)o+='-'+d.slice(8,10);return o}
+const isPh=t=>t&&t.dataset&&/\.ph$/.test(t.dataset.f||'');
+document.addEventListener('focusin',e=>{const t=e.target;if(isPh(t)&&!t.value){t.value='+7 ';requestAnimationFrame(()=>t.setSelectionRange(3,3))}});
+document.addEventListener('focusout',e=>{const t=e.target;if(isPh(t)&&t.value.trim()==='+7'){t.value='';S.form[t.dataset.f]=''}});
+document.addEventListener('keydown',e=>{const t=e.target;if(isPh(t)&&(e.key==='+'||e.key==='7'&&t.selectionStart<=3&&t.value.replace(/\D/g,'').length<=1||e.key==='Backspace'&&t.selectionStart<=3&&t.selectionEnd<=3||e.key==='Delete'&&t.selectionStart<3)){e.preventDefault()}});
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.dataset.r){S[t.dataset.r]=+t.value;const k=t.dataset.r;const p=k==='sum'?(S.sum-100000)/49000:(S.term-1)/5*100;t.style.setProperty('--p',p+'%');
+  t.previousElementSibling.textContent=k==='sum'?money(S.sum):S.term+' '+(S.term===1?'месяц':S.term<5?'месяца':'месяцев');return}
+ if(t.dataset.f){
+  if(isPh(t))t.value=phm(t.value);
+  const k=t.dataset.f;S.form[k]=t.type==='checkbox'?t.checked:t.value;
+  if(t.type==='checkbox'){if(k.endsWith('nopat')){render()}return}
+  S.touched=S.touched||{};
+  const fld=t.closest('.fld');
+  if(fld&&(fld.classList.contains('miss')||fld.classList.contains('diff')||fld.classList.contains('bad'))){S.touched[k]=1;if(S.bad)delete S.bad[k];fld.classList.remove('miss','diff','bad');fld.querySelectorAll('.note,.em').forEach(n=>n.remove())}
+ }
+});
+
+/* ---------- demo panel ---------- */
+let demoMin=false;
+const JUMPS={ip:[['terms','Условия'],['upload','Загрузка'],['check','Проверка'],['selfie','Селфи'],['code','Код'],['done','Финал']],
+ ooo:[['terms','Условия'],['upload','Паспорт рук.'],['check','Проверка'],['selfie','Селфи'],['ben','Бенефициары'],['bencheck','Проверка бен.'],['orgdocs','Док-ты орг.'],['code','Код']],
+ req:[['home','Главная'],['req','Дозапрос'],['done','Финал']]};
+function demo(){
+ const d=$('#demo');d.className='demo'+(demoMin?' min':'');
+ d.innerHTML=`<div class="dh"><b>Демо-панель</b><button class="tg" data-d="min">${demoMin?'Развернуть':'Свернуть'}</button></div>
+ <fieldset><legend>Сценарий</legend>${[['ip','ИП'],['ooo','ООО'],['req','Дозапрос документов']].map(([v,l])=>`<label><input type="radio" name="fl" value="${v}" ${S.flow===v?'checked':''}>${l}</label>`).join('')}</fieldset>
+ ${S.flow!=='req'?`<fieldset><legend>Результат распознавания паспорта</legend>${OUTCOMES.map(([v,l])=>`<label><input type="radio" name="oc" value="${v}" ${S.outcome===v?'checked':''}>${l}</label>`).join('')}</fieldset>`
+ :`<fieldset><legend>Что дозапрашиваем</legend>${REQS.map(([v,l])=>`<label><input type="radio" name="rq" value="${v}" ${S.req===v?'checked':''}>${l}</label>`).join('')}</fieldset>`}
+ ${S.flow!=='req'||true?`<fieldset><legend>Кадрирование</legend><label><input type="checkbox" id="sf" ${S.saveFail?'checked':''}>Ошибка при сохранении фото</label></fieldset>`:''}<fieldset><legend>Перейти к экрану</legend><div class="jump">${JUMPS[S.flow].map(([v,l])=>`<button data-j="${v}" class="${S.screen===v?'cur':''}">${l}</button>`).join('')}</div></fieldset>
+ <p class="note">${S.flow==='req'?'На главной нажмите на виджет «Деньги на любые цели». Файлы выбираются с компьютера.':'Файлы выбираются с компьютера — подойдёт любое фото. Код — любые 6 цифр.'}</p>`;
+}
+$('#demo').addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.d==='min'){demoMin=!demoMin;demo();return}
+ if(b.dataset.j){const j=b.dataset.j;
+  const fill=k=>{if(!S.files[k])S.files[k]={name:k.includes('reg')?'passport_registration.jpg':k==='selfie'?'selfie_passport.jpg':k==='charter'?'ustav.pdf':k==='decision'?'reshenie_direktor.pdf':'passport_main.jpg',size:'2,4 Мб'}};
+  const order=JUMPS[S.flow].map(x=>x[0]);const idx=order.indexOf(j);
+  if(idx>order.indexOf('upload')&&order.includes('upload')){fill('main');fill('reg')}
+  if(order.includes('selfie')&&idx>order.indexOf('selfie'))fill('selfie');
+  if(order.includes('ben')&&idx>order.indexOf('ben'))S.bens.flatMap(b=>['b'+b.id+'main','b'+b.id+'reg']).forEach(fill);if(idx>order.indexOf('ben'))S.bens.forEach(b=>b.recognized=true);
+  if(j==='check'){S.mode=S.outcome==='bad'?'ok':S.outcome==='exhaust'?'exhaust':S.outcome;S.touched={}}
+  if(j==='upload'){S.attempts=0;S.errs={}}
+  go(j)}
+});
+$('#demo').addEventListener('change',e=>{
+ const t=e.target;
+ if(t.id==='sf'){S.saveFail=t.checked;return}
+ if(t.name==='fl'){reset(t.value);render();toTop()}
+ if(t.name==='oc'){S.outcome=t.value;S.attempts=0;demo()}
+ if(t.name==='rq'){S.req=t.value;S.files={};S.errs={};S.touched={};if(S.screen==='req'||S.screen==='done')go('req');else demo()}
+});
+document.addEventListener('change',e=>{if(e.target.dataset.r)render()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!cropBusy)$('#modal').innerHTML=''});
+render();
+})();
+
+/* неразрывные пробелы после коротких слов и перед тире */
+(function(){const RX=/(^|[\s(«"„ ])(в|во|с|со|к|ко|о|об|обо|у|и|а|но|да|на|по|за|до|из|от|не|ни|для|при|без|под|над|про|или|из-за)\s+(?=\S)/gi;
+ const fix=t=>{let v=t.replace(RX,'$1$2 ');v=v.replace(RX,'$1$2 ');return v.replace(/\s+—/g,' —')};
+ const walk=root=>{if(root.nodeType===3){const v=fix(root.data);if(v!==root.data)root.data=v;return}
+  if(root.nodeType!==1||/^(SCRIPT|STYLE|TEXTAREA|INPUT)$/.test(root.tagName))return;
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(n.parentElement&&/^(SCRIPT|STYLE|TEXTAREA)$/.test(n.parentElement.tagName))continue;const v=fix(n.data);if(v!==n.data)n.data=v}};
+ new MutationObserver(ms=>{for(const m of ms)for(const a of m.addedNodes)walk(a)}).observe(document.body,{childList:true,subtree:true});
+ walk(document.body);
+ document.fonts&&document.fonts.load('500 20px "WB Sans"');})();
+</script>
+</body>
+</html>
